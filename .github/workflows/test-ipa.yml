@@ -8,18 +8,23 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select newest Xcode
+      - name: Select an Xcode that can read the project
         run: |
-          ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode*.app | grep -v beta | sort -t_ -k2 -n | tail -1)
-          [ -n "$XCODE" ] || { echo "::error::No Xcode found"; exit 1; }
-          sudo xcode-select -s "$XCODE"
-          echo "::notice::Xcode: $XCODE / $(xcodebuild -version | tr '\n' ' ') / all: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
+          ALL=$(ls -d /Applications/Xcode*.app | sort -r)
+          for X in $ALL; do
+            if DEVELOPER_DIR="$X/Contents/Developer" xcodebuild -list -project Keeper.xcodeproj >/dev/null 2>&1; then
+              sudo xcode-select -s "$X"
+              echo "::notice::Using $X ($(xcodebuild -version | tr '\n' ' '))"
+              exit 0
+            fi
+          done
+          echo "::error::No installed Xcode can read Keeper.xcodeproj. Installed: $(echo $ALL | tr '\n' ' ')"
+          exit 1
 
       # The real Firebase config is private; a syntactically valid stub lets the build phase and
       # FirebaseApp.configure() pass. Analytics/push simply won't work in this build.
