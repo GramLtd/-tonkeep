@@ -103,6 +103,12 @@ private extension SettingsCoordinator {
             self?.openLegal()
         }
 
+        #if DEBUG
+        configurator.didTapTestMode = { [weak self] in
+            self?.router.push(viewController: TestModeViewController())
+        }
+        #endif
+
         configurator.didTapSupport = { [weak self] in
             self?.didTapSupport?()
         }

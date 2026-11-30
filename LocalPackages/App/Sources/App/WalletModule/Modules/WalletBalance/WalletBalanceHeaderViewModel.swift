@@ -85,8 +85,23 @@ final class WalletBalanceHeaderViewModel {
             self?.refresh()
         }
 
+        #if DEBUG
+        testModeObserver = NotificationCenter.default.addObserver(
+            forName: TestWalletStore.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.update() }
+        }
+        #endif
+
         update()
     }
+
+    #if DEBUG
+    // Подписка на изменения локального тестового кошелька.
+    private var testModeObserver: NSObjectProtocol?
+    #endif
 
     func didAppear() {
         freshnessModel.didAppear()
@@ -186,6 +201,14 @@ final class WalletBalanceHeaderViewModel {
             if state.isSecure {
                 return .secure()
             }
+            #if DEBUG
+            // В тестовом режиме баланс берётся из TestWalletStore, а не из сети.
+            if TestWalletStore.shared.isEnabled {
+                return BalanceViewContent.Balance(
+                    text: "\(TestWalletStore.format(TestWalletStore.shared.data.balance)) TON"
+                )
+            }
+            #endif
             return headerMapper.mapTotalBalanceAmount(totalBalance: totalBalance)
         }()
 

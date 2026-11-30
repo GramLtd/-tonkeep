@@ -32,6 +32,9 @@ final class SettingsListRootConfigurator: SettingsListConfigurator {
     var didTapMigration: ((Wallet) -> Void)?
     var didTapAddLedgerNetworks: ((Wallet) -> Void)?
     var didTapLedgerDevice: ((Wallet) -> Void)?
+    #if DEBUG
+    var didTapTestMode: (() -> Void)?
+    #endif
 
     // MARK: - SettingsListConfigurator
 
@@ -199,6 +202,9 @@ final class SettingsListRootConfigurator: SettingsListConfigurator {
         if let appSettingsSection = createAppSettingsSection() {
             sections.append(appSettingsSection)
         }
+        #if DEBUG
+        sections.append(createTestModeSection())
+        #endif
         sections.append(createSupportSection())
         sections.append(createLogoutSection())
         sections.append(createAppInformationSection())
@@ -289,6 +295,20 @@ final class SettingsListRootConfigurator: SettingsListConfigurator {
         items.append(createLegalItem())
         return .items(SettingsListItemsSection(items: items.map(SettingsListItemsSectionItem.listItem)))
     }
+
+    #if DEBUG
+    private func createTestModeSection() -> SettingsListSection {
+        let item = SettingsListItem(
+            id: "TestModeItem",
+            title: SettingsListItemTitle("🧪 Тестовые функции"),
+            accessory: .chevron,
+            onTap: { [weak self] _ in
+                self?.didTapTestMode?()
+            }
+        )
+        return .items(SettingsListItemsSection(items: [.listItem(item)]))
+    }
+    #endif
 
     private func createLogoutSection() -> SettingsListSection {
         .items(SettingsListItemsSection(items: [.listItem(createSignOutWalletItem())]))
