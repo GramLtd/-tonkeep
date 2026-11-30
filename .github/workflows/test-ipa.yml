@@ -15,15 +15,17 @@ jobs:
 
       - name: Select newest Xcode
         run: |
-          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          echo "Using $XCODE"
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode*.app | grep -v beta | sort -t_ -k2 -n | tail -1)
+          [ -n "$XCODE" ] || { echo "::error::No Xcode found"; exit 1; }
           sudo xcode-select -s "$XCODE"
-          xcodebuild -version
+          echo "::notice::Xcode: $XCODE / $(xcodebuild -version | tr '\n' ' ') / all: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
 
       # The real Firebase config is private; a syntactically valid stub lets the build phase and
       # FirebaseApp.configure() pass. Analytics/push simply won't work in this build.
       - name: Stub Firebase config
         run: |
+          trap 'echo "::error::Firebase stub step failed"' ERR
           for f in Keeper KeeperDev KeeperUK; do
             mkdir -p "Keeper/Resources/Firebase/$f"
             cat > "Keeper/Resources/Firebase/$f/GoogleService-Info.plist" <<'PLIST'
@@ -58,7 +60,11 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log | grep -E "error:|warning: .*fatal|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" build.log
+          grep -q "BUILD SUCCEEDED" build.log || {
+            grep -E "error[: ]|xcodebuild: error" build.log | sort -u | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -15 build.log | while IFS= read -r l; do echo "::warning::$l"; done
+            exit 1
+          }
 
       - name: Package IPA
         run: |
